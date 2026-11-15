@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  // URL de tu Cloudflare Worker (ej. "https://trabajopolis-gemini.tu-usuario.workers.dev")
+  const GEMINI_PROXY_URL = "";
+
   let todasOfertas = [];
   let ofertasFiltradas = [];
   let cvTexto = "";
@@ -605,11 +608,75 @@
     ].join("\n");
   };
 
-  const enviarConsulta = (texto, esCarta = false) => {
+  const construirPromptSistemaGemini = () => {
+    const ciu = chatCiudad.value;
+    let pool = ciu === "Todas"
+      ? todasOfertas
+      : todasOfertas.filter((o) => o.ciudad === ciu || o.ciudad === "Nacional");
+    if (!pool.length) pool = todasOfertas;
+
+    const ordenadas = cvTexto.trim() ? calcularAfinidad(pool, cvTexto) : pool;
+    const ofertasCtx = ordenadas.slice(0, 400).map((o) =>
+      `[ID:${o.id_oferta}] ${o.titulo} | Empresa: ${o.empresa} | Ciudad: ${o.ciudad} | Modalidad: ${o.modalidad} | Salario: ${o.salario_mencionado}` +
+      (o.afinidad ? ` | Afinidad: ${o.afinidad}%` : "") +
+      ` | Skills: ${getOfferSkills(o).join(", ") || "Generales"} | RedFlags(${o.nivel_riesgo}): ${o.detalle_red_flags} | Enlace: [Ver oferta](${o.url}) | Resumen: ${String(o.descripcion_completa || "").slice(0, 140)}`
+    ).join("\n");
+
+    const cvBloque = cvTexto.trim()
+      ? `CV DEL USUARIO:\nSkills detectadas: ${cvSkills.join(", ") || "Generales"}\nTexto:\n${cvTexto.slice(0, 3500)}`
+      : "CV DEL USUARIO: Aun no cargado.";
+
+    return [
+      "Eres un Asesor Laboral IA Senior para Bolivia (portal Trabajopolis).",
+      "Responde en español claro en Markdown basandote EXCLUSIVAMENTE en las vacantes provistas.",
+      "Nunca inventes ofertas ni URLs; usa siempre [Ver oferta](url).",
+      "Trata las modalidades Híbrido y Remoto como beneficios positivos/neutrales, NUNCA como bandera roja.",
+      "",
+      cvBloque,
+      "",
+      `OFERTAS ACTIVAS (${ordenadas.length} en contexto):`,
+      ofertasCtx
+    ].join("\n");
+  };
+
+  const enviarConsulta = async (texto, esCarta = false) => {
     const clean = String(texto || "").trim();
     if (!clean) return;
     appendMessage("user", clean, false);
     chatInput.value = "";
+
+    const proxyUrl = (GEMINI_PROXY_URL || localStorage.getItem("gemini_proxy_url") || "").trim();
+    if (proxyUrl) {
+      chatSubmit.disabled = true;
+      const typingEl = appendMessage("assistant", "Analizando con Gemini...", false);
+      try {
+        let userPrompt = clean;
+        if (esCarta) {
+          const sel = todasOfertas.find((o) => o.id_oferta === chatOferta.value);
+          if (sel) userPrompt += `\n\n[Vacante seleccionada: ${sel.titulo} en ${sel.empresa} (${sel.ciudad}) — ${sel.url}]`;
+        }
+        const resp = await fetch(proxyUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemPrompt: construirPromptSistemaGemini(),
+            userPrompt
+          })
+        });
+        const data = await resp.json();
+        typingEl.remove();
+        if (resp.ok && data.text) {
+          appendMessage("assistant", data.text, true);
+          chatSubmit.disabled = false;
+          return;
+        }
+      } catch (err) {
+        typingEl.remove();
+      } finally {
+        chatSubmit.disabled = false;
+      }
+    }
+
     const resp = responderRagSobreTodas(clean, esCarta);
     appendMessage("assistant", resp, true);
   };
