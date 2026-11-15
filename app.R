@@ -174,8 +174,8 @@ server <- function(input, output, session) {
   observeEvent(input$btn_actualizar_scraper, {
     nuevo_df <- tryCatch({
       scrapear_trabajopolis(
-        max_paginas = 2,
-        max_ofertas = 30,
+        max_paginas = 20,
+        max_ofertas = 500,
         ruta_rds = "data/ofertas_trabajopolis.rds"
       )
     }, error = function(e) NULL)

@@ -414,8 +414,8 @@ parsear_detalle_trabajopolis <- function(doc, card_info) {
 #' @return Tibble con las ofertas limpias y metadatos en atributos
 scrapear_trabajopolis <- function(
   url_base = "https://www.trabajopolis.bo/recientes/7-dias",
-  max_paginas = 2,
-  max_ofertas = 30,
+  max_paginas = 20,
+  max_ofertas = 500,
   ruta_rds = "data/ofertas_trabajopolis.rds",
   callback_progreso = NULL
 ) {
@@ -425,7 +425,7 @@ scrapear_trabajopolis <- function(
     }
   }
 
-  notificar(0.1, "Verificando robots.txt con polite::bow()...")
+  notificar(0.08, "Verificando robots.txt con polite::bow()...")
 
   # Respetar robots.txt (Crawl-delay por defecto segun politica del sitio)
   session_bow <- tryCatch({
@@ -435,21 +435,13 @@ scrapear_trabajopolis <- function(
     )
   }, error = function(e) NULL)
 
-  tarjetas_lista <- list()
-
-  for (pag in seq_len(max_paginas)) {
-    notificar(0.15 + 0.12 * pag, sprintf("Explorando pagina %d de %d...", pag, max_paginas))
-
-    url_pag <- if (pag == 1) url_base else sprintf("%s?page=%d", url_base, pag)
-    doc_lista <- descargar_html_resiliente(url_pag, session_bow = session_bow)
-    if (is.null(doc_lista)) break
-
-    # Tarjetas reales de Trabajopolis
+  extraer_tarjetas_doc <- function(doc_lista) {
+    if (is.null(doc_lista)) return(list())
     nodos_card <- rvest::html_elements(doc_lista, "div.result-job-item")
-    if (length(nodos_card) == 0) break
+    if (length(nodos_card) == 0) return(list())
 
-    for (card in nodos_card) {
-      info <- tryCatch({
+    purrr::compact(purrr::map(nodos_card, function(card) {
+      tryCatch({
         a_node <- rvest::html_element(card, "a.link-anuncio, a[href*='/trabajo/']")
         href <- rvest::html_attr(a_node, "href")
         if (is.na(href) || !stringr::str_detect(href, "/trabajo/")) return(NULL)
@@ -467,9 +459,36 @@ scrapear_trabajopolis <- function(
 
         list(url = url_abs, titulo = tit, empresa = emp, ciudad = ciu, resumen = res)
       }, error = function(e) NULL)
+    }))
+  }
 
-      if (!is.null(info)) {
-        tarjetas_lista[[length(tarjetas_lista) + 1]] <- info
+  notificar(0.15, "Descargando primera pagina de Trabajopolis...")
+  doc_p1 <- descargar_html_resiliente(url_base, session_bow = session_bow)
+  tarjetas_lista <- extraer_tarjetas_doc(doc_p1)
+
+  if (!is.null(doc_p1) && max_paginas > 1) {
+    pag_hrefs <- rvest::html_attr(rvest::html_elements(doc_p1, ".pagination a, ul.pagination li a"), "href")
+    nums_pag <- suppressWarnings(as.integer(stringr::str_match(pag_hrefs, "page=([0-9]+)")[, 2]))
+    nums_pag <- nums_pag[!is.na(nums_pag)]
+    total_pags <- if (length(nums_pag) > 0) min(max_paginas, max(nums_pag)) else max_paginas
+
+    if (total_pags >= 2) {
+      notificar(0.25, sprintf("Explorando paginas 2 a %d en paralelo...", total_pags))
+      reqs_pag <- purrr::map(2:total_pags, function(p) {
+        crear_peticion_trabajopolis(sprintf("%s?page=%d", url_base, p), timeout_seg = 12)
+      })
+      resps_pag <- tryCatch({
+        httr2::req_perform_parallel(reqs_pag, on_error = "continue", max_active = 5)
+      }, error = function(e) list())
+
+      for (resp_p in resps_pag) {
+        if (inherits(resp_p, "httr2_response") && httr2::resp_status(resp_p) == 200) {
+          doc_p <- tryCatch(
+            xml2::read_html(httr2::resp_body_string(resp_p, encoding = "UTF-8")),
+            error = function(e) NULL
+          )
+          tarjetas_lista <- c(tarjetas_lista, extraer_tarjetas_doc(doc_p))
+        }
       }
     }
   }
@@ -486,11 +505,11 @@ scrapear_trabajopolis <- function(
     notificar(0.45, sprintf("Descargando detalle de %d ofertas en paralelo...", length(tarjetas_lista)))
 
     reqs <- purrr::map(tarjetas_lista, function(info) {
-      crear_peticion_trabajopolis(info$url, timeout_seg = 8)
+      crear_peticion_trabajopolis(info$url, timeout_seg = 12)
     })
 
     resps <- tryCatch({
-      httr2::req_perform_parallel(reqs, on_error = "continue", max_active = 6)
+      httr2::req_perform_parallel(reqs, on_error = "continue", max_active = 8)
     }, error = function(e) {
       vector("list", length(tarjetas_lista))
     })

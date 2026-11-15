@@ -453,7 +453,8 @@ construir_system_prompt <- function(df_ofertas, texto_cv = NULL, ciudad_filtro =
     if (nrow(match_df) > 0) df_diag <- match_df
   }
 
-  df_resumen <- head(df_diag, 25)
+  df_resumen <- head(df_diag, 500)
+  max_chars_desc <- if (nrow(df_resumen) > 60) 150 else 320
   ofertas_texto <- purrr::map_chr(seq_len(nrow(df_resumen)), function(i) {
     r <- df_resumen[i, ]
     skills_str <- paste(extraer_habilidades_texto(paste(r$titulo, r$descripcion_completa)), collapse = ", ")
@@ -464,7 +465,7 @@ construir_system_prompt <- function(df_ofertas, texto_cv = NULL, ciudad_filtro =
       afin_str,
       ifelse(skills_str == "", "Generales", skills_str),
       r$nivel_riesgo, r$detalle_red_flags, r$url,
-      stringr::str_trunc(r$descripcion_completa, 320)
+      stringr::str_trunc(r$descripcion_completa, max_chars_desc)
     )
   })
 
