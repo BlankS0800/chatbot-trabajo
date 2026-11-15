@@ -115,10 +115,20 @@
     return Object.keys(SKILLS_DIC).filter((k) => SKILLS_DIC[k].test(t));
   };
 
+  const normalizarTexto = (str) => String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  const getOfferSkills = (o) => {
+    if (Array.isArray(o.skills)) return o.skills;
+    if (typeof o.skills === "string" && o.skills.trim()) return [o.skills.trim()];
+    return detectarSkills(`${o.titulo} ${o.descripcion_completa}`);
+  };
+
   const tokenizar = (texto) => {
-    const clean = String(texto || "")
-      .toLowerCase()
-      .replace(/[^a-záéíóúüñ0-9\s]/g, " ")
+    const clean = normalizarTexto(texto)
+      .replace(/[^a-z0-9\s]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (!clean) return [];
@@ -449,18 +459,40 @@
   };
 
   const responderRagSobreTodas = (consulta, esCarta) => {
+    if (!todasOfertas.length) {
+      return "Aún estoy cargando las vacantes de Trabajopolis. Intenta nuevamente en unos segundos.";
+    }
+
     const ciu = chatCiudad.value;
     let pool = ciu === "Todas"
       ? todasOfertas
       : todasOfertas.filter((o) => o.ciudad === ciu || o.ciudad === "Nacional");
     if (!pool.length) pool = todasOfertas;
 
-    const qLow = consulta.toLowerCase();
+    const qLow = normalizarTexto(consulta);
+
+    // 0. Saludos o resumen general
+    if (/^(hola|buenos|buenas|hey|ayuda|que puedes hacer|resumen)/.test(qLow.trim())) {
+      const ciudadesCount = {};
+      pool.forEach((o) => { ciudadesCount[o.ciudad] = (ciudadesCount[o.ciudad] || 0) + 1; });
+      const topC = Object.entries(ciudadesCount).sort((a, b) => b[1] - a[1]).slice(0, 4)
+        .map(([c, n]) => `**${c}** (${n})`).join(", ");
+      return [
+        `### Asesor Laboral activo sobre ${pool.length} vacantes de Trabajopolis`,
+        `Principales ciudades disponibles: ${topC}.`,
+        "",
+        "Puedes pedirme:",
+        "- **Compatibilidad con tu CV** (sube tu PDF o presiona *Probar con CV ejemplo*)",
+        "- **Búsqueda por puesto o ciudad** (ej. *contador en La Paz*, *sistemas*, *ventas Santa Cruz*)",
+        "- **Auditoría de alertas reales** o **brechas de habilidades**",
+        "- **Carta de presentación** para la vacante seleccionada"
+      ].join("\n");
+    }
 
     // 1. Carta de presentacion
     if (esCarta || /carta|postulaci|propuesta/.test(qLow)) {
       const sel = pool.find((o) => o.id_oferta === chatOferta.value) || pool[0];
-      const skillsComunes = (sel.skills || []).filter((s) => cvSkills.includes(s));
+      const skillsComunes = getOfferSkills(sel).filter((s) => cvSkills.includes(s));
       return [
         `### Carta de Presentación — ${sel.titulo} (${sel.empresa})`,
         "",
@@ -502,7 +534,7 @@
     // 3. Brecha de habilidades
     if (/habilidad|brecha|aprender|falta|skill/.test(qLow)) {
       const freq = {};
-      pool.forEach((o) => (o.skills || []).forEach((s) => { freq[s] = (freq[s] || 0) + 1; }));
+      pool.forEach((o) => getOfferSkills(o).forEach((s) => { freq[s] = (freq[s] || 0) + 1; }));
       const ranking = Object.entries(freq).sort((a, b) => b[1] - a[1]);
       const brechas = ranking.filter(([s]) => !cvSkills.includes(s)).slice(0, 6);
       const cubiertas = ranking.filter(([s]) => cvSkills.includes(s)).slice(0, 6);
@@ -518,37 +550,59 @@
       ].join("\n");
     }
 
-    // 4. Busqueda directa por palabras clave o matching completo contra TODAS las ofertas
-    const tokensQ = tokenizar(consulta).filter((t) => !["analiza", "ofertas", "afinidad", "porcentaje", "dime", "trabajos", "empleos", "vacantes", "quiero", "buscar", "muestra", "todos"].includes(t));
-    if (!cvTexto.trim() || tokensQ.length > 0 && !/mi\s*cv|compatibilidad|afinidad/.test(qLow)) {
-      const scored = pool.map((o) => {
-        const hay = `${o.titulo} ${o.empresa} ${o.ciudad} ${o.descripcion_completa}`.toLowerCase();
-        const hits = tokensQ.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
-        return { o, hits };
-      }).filter((x) => tokensQ.length === 0 || x.hits > 0)
-        .sort((a, b) => b.hits - a.hits);
-
-      const muestra = scored.slice(0, 10).map((x) =>
-        `- **${x.o.titulo}** — ${x.o.empresa} (${x.o.ciudad} · ${x.o.modalidad} · Salario: ${x.o.salario_mencionado}) — [Ver oferta](${x.o.url})`
-      );
+    // 4. Matching con CV cuando se pide compatibilidad
+    if (/mi\s*cv|compatibilidad|afinidad/.test(qLow)) {
+      if (!cvTexto.trim()) {
+        return "Para calcular tu porcentaje de afinidad necesito tu currículum. Sube tu **CV en PDF** o haz clic en **Probar con CV ejemplo** en el panel izquierdo.";
+      }
+      const matched = calcularAfinidad(pool, cvTexto).slice(0, 8);
       return [
-        `### Resultados encontrados (${scored.length} de ${pool.length} vacantes analizadas)`,
-        ...(muestra.length ? muestra : ["No encontré coincidencias exactas para esa búsqueda en el filtro actual."]),
-        "",
-        scored.length > 10 ? `*Mostrando las 10 más relevantes de ${scored.length} coincidencias totales. Puedes refinar la búsqueda por puesto o ciudad.*` : ""
-      ].join("\n");
+        `### Top ${matched.length} vacantes compatibles (de ${pool.length} analizadas)`,
+        ...matched.map((m, idx) =>
+          `${idx + 1}. **${m.titulo}** (${m.empresa} · ${m.ciudad}) — **Afinidad: ${m.afinidad}%**\n` +
+          `   - Coincidencias: ${m.skillsCoincidentes.length ? m.skillsCoincidentes.join(", ") : "Experiencia general"}\n` +
+          `   - Por reforzar: ${m.skillsFaltantes.length ? m.skillsFaltantes.join(", ") : "Ninguna crítica"}\n` +
+          `   - [Ver oferta](${m.url})`
+        )
+      ].join("\n\n");
     }
 
-    const matched = calcularAfinidad(pool, cvTexto).slice(0, 8);
+    // 5. Busqueda directa por palabras clave sobre TODAS las ofertas
+    const convStop = new Set([
+      "analiza", "ofertas", "afinidad", "porcentaje", "dime", "trabajos", "empleos",
+      "vacantes", "quiero", "buscar", "busco", "muestra", "muestrame", "todos", "todas",
+      "que", "cual", "cuales", "tienes", "hay", "dame", "necesito", "puedes", "favor",
+      "recomienda", "recomiendame", "disponibles", "hoy", "area", "puesto", "sobre"
+    ]);
+    const tokensQ = tokenizar(consulta).filter((t) => !convStop.has(t));
+
+    if (tokensQ.length === 0 && cvTexto.trim()) {
+      const matched = calcularAfinidad(pool, cvTexto).slice(0, 8);
+      return [
+        `### Top ${matched.length} vacantes compatibles (de ${pool.length} analizadas)`,
+        ...matched.map((m, idx) =>
+          `${idx + 1}. **${m.titulo}** (${m.empresa} · ${m.ciudad}) — **Afinidad: ${m.afinidad}%**\n` +
+          `   - [Ver oferta](${m.url})`
+        )
+      ].join("\n\n");
+    }
+
+    const scored = pool.map((o) => {
+      const hay = normalizarTexto(`${o.titulo} ${o.empresa} ${o.ciudad} ${o.descripcion_completa}`);
+      const hits = tokensQ.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
+      return { o, hits };
+    }).filter((x) => tokensQ.length === 0 || x.hits > 0)
+      .sort((a, b) => b.hits - a.hits);
+
+    const muestra = scored.slice(0, 10).map((x) =>
+      `- **${x.o.titulo}** — ${x.o.empresa} (${x.o.ciudad} · ${x.o.modalidad} · Salario: ${x.o.salario_mencionado}) — [Ver oferta](${x.o.url})`
+    );
     return [
-      `### Top ${matched.length} vacantes compatibles (de ${pool.length} analizadas)`,
-      ...matched.map((m, idx) =>
-        `${idx + 1}. **${m.titulo}** (${m.empresa} · ${m.ciudad}) — **Afinidad: ${m.afinidad}%**\n` +
-        `   - Coincidencias: ${m.skillsCoincidentes.length ? m.skillsCoincidentes.join(", ") : "Experiencia general"}\n` +
-        `   - Por reforzar: ${m.skillsFaltantes.length ? m.skillsFaltantes.join(", ") : "Ninguna crítica"}\n` +
-        `   - [Ver oferta](${m.url})`
-      )
-    ].join("\n\n");
+      `### Resultados encontrados (${scored.length} de ${pool.length} vacantes analizadas)`,
+      ...(muestra.length ? muestra : ["No encontré coincidencias exactas para esa búsqueda en el filtro actual."]),
+      "",
+      scored.length > 10 ? `*Mostrando las 10 más relevantes de ${scored.length} coincidencias totales.*` : ""
+    ].join("\n");
   };
 
   const enviarConsulta = (texto, esCarta = false) => {
