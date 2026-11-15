@@ -16,3 +16,9 @@
 .DS_Store
 Thumbs.db
 
+# Informes locales y archivos temporales de Office
+Informe*
+*.docx
+*.pdf
+~$*
+
