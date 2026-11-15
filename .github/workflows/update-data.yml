@@ -43,3 +43,4 @@ jobs:
           git add data/ofertas_trabajopolis.rds docs/data/ofertas.json
           git diff --staged --quiet || git commit -m "chore: actualizar ofertas de Trabajopolis"
           git push
+

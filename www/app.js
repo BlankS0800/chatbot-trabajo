@@ -198,14 +198,6 @@
 
   buscarInput.addEventListener("input", renderTablaOfertas);
 
-  // --- Scraper bajo demanda ---
-  const btnScraper = document.getElementById("btn-scraper");
-  btnScraper.addEventListener("click", () => {
-    btnScraper.disabled = true;
-    btnScraper.textContent = "Actualizando...";
-    setShinyInput("btn_actualizar_scraper", Date.now(), { priority: "event" });
-  });
-
   // --- Subida de CV PDF y CV ejemplo ---
   const cvFileInput = document.getElementById("cv-file-input");
   const btnUploadCv = document.getElementById("btn-upload-cv");
@@ -380,11 +372,6 @@
       removeTyping();
       chatSubmit.disabled = false;
       appendMessage("assistant", payload.markdown || "", true);
-    });
-
-    window.Shiny.addCustomMessageHandler("estado_scraper", () => {
-      btnScraper.disabled = false;
-      btnScraper.textContent = "Actualizar datos";
     });
   };
 

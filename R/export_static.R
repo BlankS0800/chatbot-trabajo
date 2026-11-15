@@ -64,3 +64,4 @@ jsonlite::write_json(
 )
 
 cat(sprintf("[OK] Exportadas %d ofertas a docs/data/ofertas.json\n", nrow(df_diag)))
+

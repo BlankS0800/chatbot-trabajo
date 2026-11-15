@@ -170,24 +170,6 @@ server <- function(input, output, session) {
     grafico_top_empresas(ofertas_filtradas(), top_n = 10)
   })
 
-  # Scraper bajo demanda
-  observeEvent(input$btn_actualizar_scraper, {
-    nuevo_df <- tryCatch({
-      scrapear_trabajopolis(
-        max_paginas = 20,
-        max_ofertas = 500,
-        ruta_rds = "data/ofertas_trabajopolis.rds"
-      )
-    }, error = function(e) NULL)
-
-    if (!is.null(nuevo_df) && nrow(nuevo_df) > 0) {
-      ofertas_rv(nuevo_df)
-      actualizar_contexto_llm(forzar_reconexion = FALSE)
-    }
-
-    session$sendCustomMessage("estado_scraper", list(ok = !is.null(nuevo_df)))
-  })
-
   # Carga de CV en PDF desde cliente (Base64 -> pdftools::pdf_text)
   observeEvent(input$cv_pdf_base64, {
     payload <- input$cv_pdf_base64

@@ -370,12 +370,7 @@
   modalidadChecks.forEach((c) => c.addEventListener("change", aplicarFiltros));
 
   // --- Cargar ofertas.json ---
-  const btnScraper = document.getElementById("btn-scraper");
-  const cargarDatosJson = async (forzar = false) => {
-    if (forzar) {
-      btnScraper.disabled = true;
-      btnScraper.textContent = "Actualizando...";
-    }
+  const cargarDatosJson = async () => {
     try {
       const resp = await fetch(`./data/ofertas.json?v=${Date.now()}`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -385,15 +380,8 @@
       aplicarFiltros();
     } catch (err) {
       console.error("Error cargando ofertas.json:", err);
-    } finally {
-      if (forzar) {
-        btnScraper.disabled = false;
-        btnScraper.textContent = "Actualizar datos";
-      }
     }
   };
-
-  btnScraper.addEventListener("click", () => cargarDatosJson(true));
 
   // --- Subida y Lectura de CV (PDF.js) ---
   const cvFileInput = document.getElementById("cv-file-input");
