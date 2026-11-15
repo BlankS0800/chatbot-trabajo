@@ -54,8 +54,10 @@ export default {
         });
       }
 
-      const model = (env.GEMINI_MODEL || "gemini-2.5-flash").trim();
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+      const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
+      const apiKey = cleanEnv(env.GEMINI_API_KEY);
+      const model = cleanEnv(env.GEMINI_MODEL) || "gemini-2.5-flash";
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const gemResp = await fetch(endpoint, {
         method: "POST",
@@ -88,3 +90,4 @@ export default {
     }
   }
 };
+

@@ -2,7 +2,7 @@
   "use strict";
 
   // URL de tu Cloudflare Worker (ej. "https://trabajopolis-gemini.tu-usuario.workers.dev")
-  const GEMINI_PROXY_URL = "";
+  const GEMINI_PROXY_URL = "https://yellow-forest-df35.hernanjefe2004.workers.dev";
 
   let todasOfertas = [];
   let ofertasFiltradas = [];
