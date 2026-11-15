@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trabajopolis · Mercado Laboral</title>
+  {{ headContent() }}
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>Trabajopolis</h1>
+        <span class="brand-country">Bolivia</span>
+      </div>
+
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Vistas de la aplicación">
+        <button type="button" role="tab" id="tab-mercado" aria-selected="true" focusgroupstart>Mercado Laboral</button>
+        <button type="button" role="tab" id="tab-asesor" aria-selected="false">Asesor IA</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-scraper" class="btn-ghost">Actualizar datos</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Vista 1: Mercado Laboral -->
+    <section role="tabpanel" id="panel-mercado" aria-labelledby="tab-mercado" tabindex="0">
+      <div class="panel-inner">
+        <div class="filters-bar">
+          <div class="filter-group">
+            <label for="filtro-ciudad">Ciudad</label>
+            <select id="filtro-ciudad" class="control-select">
+              <option value="Todas">Todas</option>
+            </select>
+          </div>
+
+          <fieldset class="filter-group filter-modalidad">
+            <legend>Modalidad</legend>
+            <div class="chip-group">
+              <label class="chip">
+                <input type="checkbox" name="modalidad" value="Presencial" checked>
+                <span>Presencial</span>
+              </label>
+              <label class="chip">
+                <input type="checkbox" name="modalidad" value="Híbrido" checked>
+                <span>Híbrido</span>
+              </label>
+              <label class="chip">
+                <input type="checkbox" name="modalidad" value="Remoto" checked>
+                <span>Remoto</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="filter-group">
+            <label for="filtro-salario">Salario</label>
+            <select id="filtro-salario" class="control-select">
+              <option value="todas">Todos</option>
+              <option value="con_salario">Con salario visible</option>
+              <option value="sin_salario">No especificado</option>
+            </select>
+          </div>
+
+          <search class="filter-group filter-search">
+            <label for="buscar-oferta">Buscar</label>
+            <input type="search" id="buscar-oferta" class="control-input" placeholder="Puesto, empresa o habilidad...">
+          </search>
+        </div>
+
+        <section class="kpi-grid" aria-label="Indicadores clave">
+          <article class="kpi-card">
+            <span class="kpi-label">Vacantes</span>
+            <strong class="kpi-value" id="kpi-total">—</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Mayor demanda</span>
+            <strong class="kpi-value" id="kpi-ciudad">—</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Trabajo flexible</span>
+            <strong class="kpi-value" id="kpi-modalidad">—</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Salario visible</span>
+            <strong class="kpi-value" id="kpi-salario">—</strong>
+          </article>
+        </section>
+
+        <section class="charts-grid" aria-label="Visualizaciones del mercado">
+          <article class="surface-card">
+            <h2 class="card-title">Por ciudad</h2>
+            <div class="chart-box">{{ plot_ciudad }}</div>
+          </article>
+
+          <article class="surface-card">
+            <h2 class="card-title">Habilidades demandadas</h2>
+            <div class="chart-box">{{ plot_habilidades }}</div>
+          </article>
+
+          <article class="surface-card">
+            <h2 class="card-title">Modalidad</h2>
+            <div class="chart-box">{{ plot_modalidad }}</div>
+          </article>
+
+          <article class="surface-card">
+            <h2 class="card-title">Empresas</h2>
+            <div class="chart-box">{{ plot_empresas }}</div>
+          </article>
+        </section>
+
+        <article class="surface-card table-card">
+          <div class="table-header">
+            <h2 class="card-title">Ofertas</h2>
+            <span class="table-count" id="tabla-conteo">0 vacantes</span>
+          </div>
+          <div class="table-scroll">
+            <table class="jobs-table">
+              <thead>
+                <tr>
+                  <th scope="col">Puesto</th>
+                  <th scope="col">Empresa</th>
+                  <th scope="col">Ciudad</th>
+                  <th scope="col">Modalidad</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Salario</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody id="jobs-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Vista 2: Asesor IA -->
+    <section role="tabpanel" id="panel-asesor" aria-labelledby="tab-asesor" hidden="until-found">
+      <div class="panel-inner chat-layout">
+        <aside class="chat-sidebar">
+          <div class="sidebar-section">
+            <h2 class="sidebar-title">Currículum</h2>
+            <input type="file" id="cv-file-input" accept=".pdf,application/pdf" hidden>
+            <div class="stack-actions">
+              <button type="button" id="btn-upload-cv" class="btn-primary">Subir CV (PDF)</button>
+              <button type="button" id="btn-demo-cv" class="btn-subtle">Probar con CV ejemplo</button>
+            </div>
+            <div id="cv-status" class="cv-status">
+              <span class="cv-empty">Ningún archivo seleccionado</span>
+            </div>
+            <div id="cv-skills-list" class="cv-skills"></div>
+          </div>
+
+          <div class="sidebar-section">
+            <div class="filter-group">
+              <label for="chat-ciudad">Ciudad de preferencia</label>
+              <select id="chat-ciudad" class="control-select">
+                <option value="Todas">Todas</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <label for="chat-oferta">Vacante para carta</label>
+              <select id="chat-oferta" class="control-select"></select>
+            </div>
+          </div>
+        </aside>
+
+        <section class="chat-main" aria-label="Conversación con Asesor IA">
+          <div class="quick-prompts">
+            <button type="button" class="pill-btn" data-prompt="Analiza mi CV con las ofertas de hoy y dime mi porcentaje de afinidad.">Compatibilidad con mi CV</button>
+            <button type="button" class="pill-btn" data-prompt="¿Qué habilidades piden más en mi área y qué brechas tengo?">Habilidades más pedidas</button>
+            <button type="button" class="pill-btn" data-prompt="Detecta ofertas sin red flags para mí y señala alertas reales.">Ofertas sin alertas</button>
+            <button type="button" class="pill-btn" data-prompt="Redacta una carta de presentación para la vacante seleccionada." data-carta="true">Carta de presentación</button>
+          </div>
+
+          <div id="chat-messages" class="chat-messages" aria-live="polite">
+            <div class="msg msg-assistant">
+              <div class="msg-bubble">Hola. Sube tu CV en PDF o elige una consulta rápida para analizar las vacantes disponibles.</div>
+            </div>
+          </div>
+
+          <form id="chat-form" class="chat-form">
+            <input type="text" id="chat-input" class="chat-input" placeholder="Escribe una consulta..." autocomplete="off">
+            <button type="submit" id="chat-submit" class="btn-primary">Enviar</button>
+          </form>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
+

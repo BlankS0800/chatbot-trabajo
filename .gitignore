@@ -1,0 +1,17 @@
+# Credenciales y variables de entorno locales (NUNCA subir al repositorio)
+.Renviron
+*.env
+.env.*
+
+# Archivos temporales y sesion de R / RStudio
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rproj
+
+# Logs y temporales del sistema
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

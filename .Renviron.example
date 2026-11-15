@@ -1,0 +1,26 @@
+# ==============================================================================
+# Configuracion de Variables de Entorno - Asesor Laboral IA (Trabajopolis)
+# ==============================================================================
+# INSTRUCCIONES:
+# 1. Copia este archivo y renombralo a ".Renviron" en la raiz del proyecto:
+#      Windows (PowerShell): Copy-Item .Renviron.example .Renviron
+#      Linux/Mac:            cp .Renviron.example .Renviron
+# 2. Completa la API Key del proveedor que desees utilizar (Gemini u OpenAI).
+# 3. Reinicia tu sesion de R / RStudio (o ejecuta readRenviron(".Renviron"))
+#    para que los cambios surtan efecto.
+# 4. Nunca subas el archivo ".Renviron" con tus claves reales a Git.
+# ==============================================================================
+
+# Proveedor activo para el chatbot con ellmer: "gemini" o "openai"
+LLM_PROVIDER="gemini"
+
+# --- Configuracion Google Gemini (Recomendado / Gratuito con Google AI Studio) ---
+# Obten tu clave en: https://aistudio.google.com/apikey
+GEMINI_API_KEY="tu_api_key_de_gemini_aqui"
+GEMINI_MODEL="gemini-2.5-flash"
+
+# --- Configuracion OpenAI (Alternativa) ---
+# Obten tu clave en: https://platform.openai.com/api-keys
+OPENAI_API_KEY="tu_api_key_de_openai_aqui"
+OPENAI_MODEL="gpt-4o-mini"
+
