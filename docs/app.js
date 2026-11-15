@@ -645,8 +645,10 @@
     appendMessage("user", clean, false);
     chatInput.value = "";
 
+    const motorSel = document.getElementById("chat-motor");
+    const usarGemini = !motorSel || motorSel.value === "gemini";
     const proxyUrl = (GEMINI_PROXY_URL || localStorage.getItem("gemini_proxy_url") || "").trim();
-    if (proxyUrl) {
+    if (usarGemini && proxyUrl) {
       chatSubmit.disabled = true;
       const typingEl = appendMessage("assistant", "Analizando con Gemini...", false);
       try {

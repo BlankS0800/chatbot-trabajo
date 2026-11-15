@@ -232,19 +232,20 @@ server <- function(input, output, session) {
     es_carta <- isTRUE(input$chat_consulta$es_carta)
     ciudad <- as.character(input$chat_consulta$ciudad %||% "Todas")
     id_sel <- as.character(input$chat_consulta$id_oferta %||% "")
+    usar_gemini <- (as.character(input$chat_consulta$motor %||% "gemini") == "gemini")
 
     df <- ofertas_rv()
     cv_txt <- cv_texto_rv()
     est <- llm_estado_rv()
 
-    if (!isTRUE(est$activo) || is.null(est$client)) {
+    if (usar_gemini && (!isTRUE(est$activo) || is.null(est$client))) {
       actualizar_contexto_llm(forzar_reconexion = TRUE)
       est <- llm_estado_rv()
     }
 
     respuesta_md <- NULL
 
-    if (isTRUE(est$activo) && !is.null(est$client)) {
+    if (usar_gemini && isTRUE(est$activo) && !is.null(est$client)) {
       prompt_envio <- texto_usuario
       if (es_carta && id_sel != "") {
         of_sel <- df |> dplyr::filter(id_oferta == id_sel)

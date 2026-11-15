@@ -18,15 +18,15 @@
       </div>
 
       <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Vistas de la aplicación">
-        <button type="button" role="tab" id="tab-mercado" aria-selected="true" focusgroupstart>Mercado Laboral</button>
-        <button type="button" role="tab" id="tab-asesor" aria-selected="false">Asesor IA</button>
+        <button type="button" role="tab" id="tab-asesor" aria-selected="true" focusgroupstart>Asesor IA</button>
+        <button type="button" role="tab" id="tab-mercado" aria-selected="false">Mercado Laboral</button>
       </div>
     </div>
   </header>
 
   <main class="workspace">
     <!-- Vista 1: Mercado Laboral -->
-    <section role="tabpanel" id="panel-mercado" aria-labelledby="tab-mercado" tabindex="0">
+    <section role="tabpanel" id="panel-mercado" aria-labelledby="tab-mercado" hidden="until-found">
       <div class="panel-inner">
         <div class="filters-bar">
           <div class="filter-group">
@@ -136,7 +136,7 @@
     </section>
 
     <!-- Vista 2: Asesor IA -->
-    <section role="tabpanel" id="panel-asesor" aria-labelledby="tab-asesor" hidden="until-found">
+    <section role="tabpanel" id="panel-asesor" aria-labelledby="tab-asesor" tabindex="0">
       <div class="panel-inner chat-layout">
         <aside class="chat-sidebar">
           <div class="sidebar-section">
@@ -163,6 +163,14 @@
             <div class="filter-group">
               <label for="chat-oferta">Vacante para carta</label>
               <select id="chat-oferta" class="control-select"></select>
+            </div>
+
+            <div class="filter-group">
+              <label for="chat-motor">Motor de respuesta</label>
+              <select id="chat-motor" class="control-select">
+                <option value="gemini" selected>Gemini (IA)</option>
+                <option value="local">Por defecto (sin API)</option>
+              </select>
             </div>
           </div>
         </aside>

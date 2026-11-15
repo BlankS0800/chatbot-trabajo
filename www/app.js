@@ -288,11 +288,13 @@
     showTyping();
     chatSubmit.disabled = true;
 
+    const motorSel = document.getElementById("chat-motor");
     setShinyInput("chat_consulta", {
       texto: limpio,
       es_carta: esCarta,
       ciudad: chatCiudad.value,
       id_oferta: chatOferta.value,
+      motor: motorSel ? motorSel.value : "gemini",
       ts: Date.now()
     }, { priority: "event" });
   };
