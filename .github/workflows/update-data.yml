@@ -20,14 +20,20 @@ jobs:
         with:
           use-public-rspm: true
 
-      - name: Instalar dependencias del sistema para pdftools
+      - name: Instalar dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y libpoppler-cpp-dev libcurl4-openssl-dev libssl-dev libxml2-dev
+          sudo apt-get install -y libpoppler-cpp-dev libcurl4-openssl-dev libssl-dev libxml2-dev libnode-dev
 
       - name: Instalar paquetes R
         run: |
-          Rscript -e 'install.packages(c("rvest", "polite", "httr2", "xml2", "dplyr", "stringr", "purrr", "lubridate", "digest", "tibble", "jsonlite", "pdftools", "ellmer", "plotly", "DT", "htmltools"))'
+          Rscript -e '
+            pkgs <- c("rvest", "polite", "httr2", "xml2", "dplyr", "stringr", "purrr", "lubridate", "digest", "tibble", "jsonlite", "pdftools", "ellmer", "plotly", "DT", "htmltools")
+            if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak", repos = "https://cloud.r-project.org")
+            pak::pkg_install(pkgs, ask = FALSE)
+            faltantes <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
+            if (length(faltantes) > 0) stop("No se pudieron instalar: ", paste(faltantes, collapse = ", "))
+          '
 
       - name: Ejecutar scraping en R y exportar JSON para GitHub Pages
         env:
