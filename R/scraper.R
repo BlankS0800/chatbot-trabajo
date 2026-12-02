@@ -9,7 +9,6 @@
 
 suppressPackageStartupMessages({
   library(rvest)
-  library(polite)
   library(httr2)
   library(dplyr)
   library(stringr)
@@ -18,6 +17,9 @@ suppressPackageStartupMessages({
   library(digest)
   library(tibble)
 })
+if (requireNamespace("polite", quietly = TRUE)) {
+  suppressPackageStartupMessages(library(polite))
+}
 
 # ------------------------------------------------------------------------------
 # Funciones Auxiliares de Limpieza e Inferencia
@@ -428,12 +430,16 @@ scrapear_trabajopolis <- function(
   notificar(0.08, "Verificando robots.txt con polite::bow()...")
 
   # Respetar robots.txt (Crawl-delay por defecto segun politica del sitio)
-  session_bow <- tryCatch({
-    polite::bow(
-      url_base,
-      user_agent = "TrabajopolisAnaliticaBot/1.0 (+https://www.trabajopolis.bo)"
-    )
-  }, error = function(e) NULL)
+  session_bow <- if (requireNamespace("polite", quietly = TRUE)) {
+    tryCatch({
+      polite::bow(
+        url_base,
+        user_agent = "TrabajopolisAnaliticaBot/1.0 (+https://www.trabajopolis.bo)"
+      )
+    }, error = function(e) NULL)
+  } else {
+    NULL
+  }
 
   extraer_tarjetas_doc <- function(doc_lista) {
     if (is.null(doc_lista)) return(list())

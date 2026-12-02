@@ -28,7 +28,7 @@ jobs:
       - name: Instalar paquetes R
         run: |
           Rscript -e '
-            pkgs <- c("rvest", "polite", "httr2", "xml2", "dplyr", "stringr", "purrr", "lubridate", "digest", "tibble", "jsonlite", "pdftools", "ellmer", "plotly", "DT", "htmltools")
+            pkgs <- c("rvest", "httr2", "xml2", "dplyr", "stringr", "purrr", "lubridate", "digest", "tibble", "jsonlite", "pdftools", "ellmer", "plotly", "DT", "htmltools")
             if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak", repos = "https://cloud.r-project.org")
             pak::pkg_install(pkgs, ask = FALSE)
             faltantes <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
